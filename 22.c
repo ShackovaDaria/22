@@ -7,7 +7,7 @@ double z1_V(double x);
 double z1_S(double x);
 void z1_tabulate(double (*f)(double), double xn, double xk, double h);
 void z2_action(double (*f)(double), int idx, int op);
-void calculate(double (*prtf)(double), double *x, int n);
+int calculate(double (*prtf)(double), double *x, int n, double *result);
 
 int main() {
     setlocale(LC_ALL, "Russian");
@@ -63,6 +63,7 @@ int main() {
         } else if (choice == 4) {
             int n;
             double x[500];
+            double result = 0.0;
             printf("Введите n (1..500): ");
             scanf("%d", &n);
             if (n < 1 || n > 500) {
@@ -72,7 +73,11 @@ int main() {
                     printf("x[%d] = ", i);
                     scanf("%lf", &x[i]);
                 }
-                calculate(f, x, n);
+                if (calculate(f, x, n, &result) == 1) {
+                    printf("Среднее между 1-м и 2-м отрицательными значениями f(x[i]): %.6lf\n", result);
+                } else {
+                    printf("Невозможно вычислить среднее между 1-м и 2-м отрицательными элементами\n");
+                }
             }
         }
     } while (choice != 0);
@@ -251,8 +256,12 @@ void z2_action(double (*f)(double), int idx, int op) {
         }
     } else if (op == 4) {
         double a, b, eps;
-        printf("Введите a, b, eps: ");
+        printf("Введите a, b, eps (eps > 0): ");
         scanf("%lf %lf %lf", &a, &b, &eps);
+        if (eps <= 0.0) {
+            printf("Ошибка: точность eps должна быть больше 0\n");
+            return;
+        }
         double phi = (1.0 + sqrt(5.0)) / 2.0;
         while (fabs(b - a) > eps) {
             double x1 = b - (b - a) / phi;
@@ -339,23 +348,47 @@ void z2_action(double (*f)(double), int idx, int op) {
     }
 }
 
-void calculate(double (*prtf)(double), double *x, int n) {
-    if (prtf == NULL || x == NULL || n <= 0) {
-        printf("Ошибка параметров calculate\n");
-        return;
+int calculate(double (*prtf)(double), double *x, int n, double *result) {
+    if (prtf == NULL || x == NULL || n <= 0 || result == NULL) {
+        *result = 0.0 / 0.0;
+        return 0;
     }
+
+    int first_neg = -1;
+    int second_neg = -1;
+
     for (int i = 0; i < n; i++) {
-        double y = prtf(x[i]);
-        if (y != y || isinf(y)) {
-            printf("x[%d] = %.4lf -> N/A\n", i, x[i]);
-        } else {
-            printf("x[%d] = %.4lf -> %.6lf\n", i, x[i], y);
+        double val = prtf(x[i]);
+        if (val < 0.0) {
+            if (first_neg == -1) {
+                first_neg = i;
+            } else {
+                second_neg = i;
+                break;
+            }
         }
     }
-}
 
-void calculate(double (*prtf)(double), int idx, double *x, int n) {
-    for (int i = 0; i < n; i++) {
-        printf("x[%d] = %.4lf -> %.6lf\n", i, x[i], prtf(x[i]));
+    if (first_neg == -1 || second_neg == -1 || second_neg - first_neg <= 1) {
+        *result = 0.0 / 0.0;
+        return 0;
     }
+
+    double sum = 0.0;
+    int count = 0;
+    for (int i = first_neg + 1; i < second_neg; i++) {
+        double val = prtf(x[i]);
+        if (val == val && isinf(val) == 0) {
+            sum += val;
+            count++;
+        }
+    }
+
+    if (count == 0) {
+        *result = 0.0 / 0.0;
+        return 0;
+    }
+
+    *result = sum / count;
+    return 1;
 }
